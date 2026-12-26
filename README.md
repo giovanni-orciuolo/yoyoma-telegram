@@ -98,7 +98,8 @@ If you want every feature of the bot to work you need to provide these variables
 $ process.env.BOT_TOKEN - Needed for the bot to work on Telegram
 $ process.env.GENIUS_TOKEN - Genius API token. It is needed for the /lyrics command to work
 $ process.env.WITAI_TOKEN - Wit.ai API app token. It is needed for the speech to text parser to work
-$ process.env.OWNER_ID - Telegram user id of the bot owner. Only this user can use /say, in a private chat with the bot
+$ process.env.OWNER_ID - Telegram user id of the bot owner, who can use /say in a private chat with the bot
+$ process.env.SAY_ALLOWED_USER_IDS - Optional. Numeric Telegram user ids, separated by commas, that can also use /say. By default only the owner can
 $ process.env.CHAT_SETTINGS_FILE - Optional. Where /config saves the chat settings. Defaults to data/chat-settings.json
 ```
 

@@ -21,7 +21,7 @@ const { sendCockRate } = require('./features/rateCock')
 const { sendMinecraftServerStatus } = require("./features/minecraftServerStatus")
 const { sendTikTokVideo, sendFacebookVideo } = require('./features/videoLink')
 const { createRateLimit } = require('./features/rateLimit')
-const { createSay } = require('./features/say')
+const { createSay, parseAllowedUserIds } = require('./features/say')
 const { sendDadoText } = require('./features/dadotext')
 
 
@@ -34,7 +34,7 @@ const i18n = new TelegrafI18n({
 })
 const stage = new Stage([sceneListenRss, sceneSticker, sceneTesseract, sceneLyrics], { ttl: 10 })
 
-const say = createSay({ ownerId: Number(process.env.OWNER_ID) || undefined })
+const say = createSay({ allowedUserIds: parseAllowedUserIds(process.env) })
 
 bot.use(session())
 bot.use(say.rememberGroups)

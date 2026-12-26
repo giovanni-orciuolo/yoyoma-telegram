@@ -1,8 +1,10 @@
 const fetch = require('node-fetch')
-const cheerio = require('cheerio')
+const { parseDocument } = require('htmlparser2')
+const { findAll, getElementById, getElementsByTagName, textContent } = require('domutils')
 const { replyWithOptionalImage } = require('../utils/replyWithOptionalImage')
 
 const CHAR_TRESHOLD = 300
+const PARAGRAPHS_TO_READ = 4
 
 // Adapted from Marv discord.js bot
 const fetchScpEntry = async (num) => {
@@ -14,31 +16,32 @@ const fetchScpEntry = async (num) => {
     throw new Error(`SCP-${num} not found (${res.status})`)
   }
 
-  let text = ''
-  const $ = cheerio.load(html)
-  $('p', '#page-content').each((i, element) => {
-    if (i === 4) {
-      return false // break
-    }
-    if ($(element).parent().hasClass('scp-image-caption') || $(element).text().includes('Item #:')) {
-      return true // continue
-    }
-    text = text + $(element).text() + '\n\n'
-  })
-
-  const image = $('img', '.scp-image-block').first().attr('src')
-
-  if (text.length >= CHAR_TRESHOLD) {
-    text = `${text.substr(0, CHAR_TRESHOLD - 3)}...`
-  }
-
   return {
     title: 'SCP-' + num,
-    image,
-    description: text,
-    url: link
+    url: link,
+    ...parseScpPage(html)
   }
 }
+
+const parseScpPage = (html) => {
+  const document = parseDocument(html)
+  const content = getElementById('page-content', document)
+  const paragraphs = content ? getElementsByTagName('p', content.children, true, PARAGRAPHS_TO_READ) : []
+  const text = paragraphs
+    .filter(paragraph => !hasClass(paragraph.parent, 'scp-image-caption') && !textContent(paragraph).includes('Item #:'))
+    .map(paragraph => `${textContent(paragraph)}\n\n`)
+    .join('')
+
+  const imageBlocks = findAll(element => hasClass(element, 'scp-image-block'), document.children)
+  const [image] = getElementsByTagName('img', imageBlocks, true, 1)
+
+  return {
+    image: image?.attribs.src,
+    description: text.length >= CHAR_TRESHOLD ? `${text.slice(0, CHAR_TRESHOLD - 3)}...` : text
+  }
+}
+
+const hasClass = (element, name) => (element.attribs.class || '').split(/\s+/).includes(name)
 
 const randomScpEntry = async () => {
   return fetchScpEntry(Math.floor(Math.random() * 5000).toString())
@@ -99,5 +102,6 @@ const randomScp = async (ctx) => {
 }
 
 module.exports = {
-  searchScp
+  searchScp,
+  parseScpPage
 }

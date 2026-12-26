@@ -1,6 +1,7 @@
-// Lets the bot owner post a message in a group from a private chat with the bot.
+// Lets the bot owner, and the users they authorize, post a message in a group from a private chat with the bot.
 // Groups are learned from the messages the bot sees, so the list refills after a restart.
-const createSay = ({ ownerId }) => {
+const createSay = ({ allowedUserIds }) => {
+  const allowed = new Set(allowedUserIds)
   const groups = new Map()
 
   const rememberGroups = (ctx, next) => {
@@ -13,7 +14,7 @@ const createSay = ({ ownerId }) => {
 
   const command = async (ctx) => {
     // Anyone else gets no reply, so the command stays invisible to them
-    if (!ownerId || ctx.from.id !== ownerId || ctx.chat.type !== 'private') return
+    if (!allowed.has(ctx.from.id) || ctx.chat.type !== 'private') return
 
     const request = parseRequest(ctx.message.text.replace(/^\/say(@\S+)?\s*/, ''), groups)
     if (!request) {
@@ -31,6 +32,12 @@ const createSay = ({ ownerId }) => {
 
   return { rememberGroups, command }
 }
+
+// Only numeric ids: a Telegram username can be released and claimed by someone else
+const parseAllowedUserIds = ({ OWNER_ID = '', SAY_ALLOWED_USER_IDS = '' }) =>
+  [OWNER_ID, ...SAY_ALLOWED_USER_IDS.split(',')]
+    .map(Number)
+    .filter(id => Number.isSafeInteger(id) && id > 0)
 
 // The target is a chat id or the longest known group title the arguments start with
 const parseRequest = (args, groups) => {
@@ -58,5 +65,6 @@ const describeGroups = (groups) => {
 }
 
 module.exports = {
-  createSay
+  createSay,
+  parseAllowedUserIds
 }

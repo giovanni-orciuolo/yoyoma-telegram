@@ -2,9 +2,10 @@ const { test, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const Telegraf = require('telegraf')
 const Telegram = require('telegraf/telegram')
-const { createSay } = require('./say')
+const { createSay, parseAllowedUserIds } = require('./say')
 
 const OWNER = { id: 381977217, first_name: 'Owner' }
+const FRIEND = { id: 77, first_name: 'Friend' }
 const STRANGER = { id: 42, first_name: 'Stranger' }
 const POLTERBOYS = { id: -1003378060286, type: 'supergroup', title: 'PolterBoys' }
 const TWO_WORDS = { id: -1002, type: 'group', title: 'Polter Boys Two' }
@@ -25,8 +26,8 @@ afterEach(() => {
   Telegram.prototype.callApi = originalCallApi
 })
 
-const createBot = () => {
-  const say = createSay({ ownerId: OWNER.id })
+const createBot = ({ allowedUserIds = [OWNER.id] } = {}) => {
+  const say = createSay({ allowedUserIds })
   const bot = new Telegraf('TOKEN')
   bot.use((ctx, next) => { ctx.i18n = { t: (key, vars) => vars ? `${key} ${JSON.stringify(vars)}` : key }; return next() })
   bot.use(say.rememberGroups)
@@ -127,12 +128,30 @@ test('a group name with no message text is not sent', async () => {
   assert.match(sentTo(OWNER.id)[0].payload.text, /^say__usage/)
 })
 
-test('without a configured owner nobody can use /say', async () => {
-  const say = createSay({ ownerId: undefined })
-  const bot = new Telegraf('TOKEN')
-  bot.command('say', say.command)
+test('a user authorized by the owner can send a message', async () => {
+  const bot = createBot({ allowedUserIds: [OWNER.id, FRIEND.id] })
+
+  await send(bot, { from: FRIEND, chat: privateChat(FRIEND), text: '/say -1003378060286 hello' })
+
+  assert.deepEqual(sentTo(POLTERBOYS.id).map(call => call.payload.text), ['hello'])
+})
+
+test('without allowed users nobody can use /say', async () => {
+  const bot = createBot({ allowedUserIds: [] })
 
   await send(bot, { from: OWNER, chat: privateChat(OWNER), text: '/say -1003378060286 hello' })
 
   assert.deepEqual(apiCalls, [])
+})
+
+test('only the owner is allowed by default', () => {
+  assert.deepEqual(parseAllowedUserIds({ OWNER_ID: '381977217' }), [381977217])
+})
+
+test('the users in SAY_ALLOWED_USER_IDS are allowed together with the owner', () => {
+  assert.deepEqual(parseAllowedUserIds({ OWNER_ID: '381977217', SAY_ALLOWED_USER_IDS: '77, 78' }), [381977217, 77, 78])
+})
+
+test('blank and malformed ids allow nobody', () => {
+  assert.deepEqual(parseAllowedUserIds({ OWNER_ID: '', SAY_ALLOWED_USER_IDS: ' ,@friend,0,-5,' }), [])
 })
